@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="First Aid">
+<title>First Aid Quiz</title>
+
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23e3000f'/><path d='M40 22 H60 V40 H78 V60 H60 V78 H40 V60 H22 V40 H40 Z' fill='white'/></svg>">
+
+<style>
+  :root {
+    --bg-color: #f2f2f7;
+    --card-bg: #ffffff;
+    --primary-color: #e3000f; /* Red Cross Red */
+    --text-main: #1c1c1e;
+    --text-muted: #8e8e93;
+    --correct-bg: #d1f5d3;
+    --correct-border: #34c759;
+    --wrong-bg: #ffe5e5;
+    --wrong-border: #ff3b30;
+    --safe-top: env(safe-area-inset-top, 20px);
+    --safe-bottom: env(safe-area-inset-bottom, 20px);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-color: #000000;
+      --card-bg: #1c1c1e;
+      --text-main: #ffffff;
+      --text-muted: #ebebf599;
+      --correct-bg: #193620; 
+      --correct-border: #32d74b;
+      --wrong-bg: #3b1515; 
+      --wrong-border: #ff453a;
+    }
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg-color);
+    color: var(--text-main);
+  }
+
+  .screen {
+    display: none;
+    flex-direction: column;
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: calc(var(--safe-top) + 20px) 20px calc(var(--safe-bottom) + 20px) 20px;
+  }
+  .screen.active {
+    display: flex;
+    animation: fadeIn 0.3s ease;
+  }
+
+  /* Screen layouts */
+  #start-screen, #end-screen {
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+  }
+  #quiz-screen, #reference-screen {
+    justify-content: flex-start;
+    align-items: stretch;
+    max-width: 500px;
+    margin: 0 auto;
+  }
+  .center-container {
+    width: 100%;
+    max-width: 400px;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  .header h1 {
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--primary-color);
+    letter-spacing: -0.5px;
+  }
+  .header p {
+    font-size: 16px;
+    color: var(--text-muted);
+    margin-top: 8px;
+  }
+
+  /* Buttons */
+  button {
+    font-family: inherit;
+    border: none;
+    background: none;
+    cursor: pointer;
+  }
+  .btn-primary {
+    background-color: var(--primary-color);
+    color: white;
+    font-size: 18px;
+    font-weight: 600;
+    padding: 16px;
+    border-radius: 14px;
+    width: 100%;
+    margin-bottom: 12px;
+    box-shadow: 0 4px 12px rgba(227, 0, 15, 0.25);
+    transition: transform 0.1s, opacity 0.1s;
+  }
+  .btn-primary:active { opacity: 0.9; transform: scale(0.97); }
+  
+  .btn-secondary {
+    background-color: #e5e5ea;
+    color: #1c1c1e;
+    font-size: 18px;
+    font-weight: 600;
+    padding: 16px;
+    border-radius: 14px;
+    width: 100%;
+    margin-bottom: 12px;
+    transition: transform 0.1s;
+  }
+  @media (prefers-color-scheme: dark) {
+    .btn-secondary { background-color: #2c2c2e; color: #ffffff; }
+  }
+  .btn-secondary:active { transform: scale(0.97); }
+
+  /* Quiz Content */
+  .progress-container { margin-bottom: 16px; }
+  .progress-text {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .progress-bar {
+    height: 6px;
+    background-color: #e5e5ea;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  @media (prefers-color-scheme: dark) { .progress-bar { background-color: #3a3a3c; } }
+  .progress-fill {
+    height: 100%;
+    background-color: var(--primary-color);
+    width: 0%;
+    transition: width 0.3s ease;
+    border-radius: 3px;
+  }
+
+  .question-card {
+    background-color: var(--card-bg);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+  }
+  .question-category {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--primary-color);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .question-text {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .options {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .option-btn {
+    background-color: var(--card-bg);
+    border: 2px solid #e5e5ea;
+    border-radius: 14px;
+    padding: 16px;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.3;
+    text-align: left;
+    color: var(--text-main);
+    transition: all 0.1s;
+  }
+  @media (prefers-color-scheme: dark) { .option-btn { border-color: #3a3a3c; } }
+  
+  .option-btn:active { transform: scale(0.98); background-color: #f2f2f7;}
+  @media (prefers-color-scheme: dark) { .option-btn:active { background-color: #2c2c2e; } }
+  .option-btn.correct {
+    background-color: var(--correct-bg);
+    border-color: var(--correct-border);
+    color: #0e3d14;
+  }
+  @media (prefers-color-scheme: dark) { .option-btn.correct { color: #ffffff; } }
+  .option-btn.wrong {
+    background-color: var(--wrong-bg);
+    border-color: var(--wrong-border);
+    color: #5c0f0a;
+  }
+  @media (prefers-color-scheme: dark) { .option-btn.wrong { color: #ffffff; } }
+  .option-btn:disabled { transform: none; cursor: default; }
+
+  /* Explanation */
+  .explanation-card {
+    display: none;
+    background-color: #f0f8ff;
+    border-left: 4px solid #007aff;
+    border-radius: 8px;
+    padding: 16px;
+    margin-top: 20px;
+    margin-bottom: 20px;
+    font-size: 15px;
+    line-height: 1.5;
+    color: #1c1c1e;
+  }
+  @media (prefers-color-scheme: dark) {
+    .explanation-card { background-color: #0b2240; color: #e5e5ea; border-left-color: #0a84ff; }
+  }
+  .explanation-card.active { display: block; animation: fadeIn 0.3s; }
+
+  /* Layout Utilities */
+  .bottom-action { margin-top: auto; padding-top: 30px; }
+  
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Reference Screen */
+  .ref-content {
+    background-color: var(--card-bg);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+    font-size: 15px;
+    line-height: 1.6;
+    text-align: left;
+  }
+  .ref-content h2 { margin-bottom: 16px; font-size: 20px; color: var(--primary-color); }
+  .ref-content h3 { margin-top: 20px; margin-bottom: 8px; font-size: 16px; }
+  .ref-content p, .ref-content ul { margin-bottom: 12px; }
+  .ref-content ul { padding-left: 20px; }
+  .ref-content li { margin-bottom: 6px; }
+  
+  /* End Screen */
+  .score-display {
+    font-size: 56px;
+    font-weight: 800;
+    color: var(--primary-color);
+    margin: 10px 0;
+    letter-spacing: -1px;
+  }
+  .score-message { font-size: 18px; margin-bottom: 40px; color: var(--text-muted); }
+
+</style>
+</head>
+<body>
+
+  <div id="start-screen" class="screen active">
+    <div class="center-container">
+      <div class="header">
+        <div style="font-size: 64px; margin-bottom: 10px;">🚑</div>
+        <h1>First Aid Prep</h1>
+        <p>Complete Red Cross Study Guide (100 Qs)</p>
+      </div>
+      <div style="margin-top: 40px;">
+        <button class="btn-primary" onclick="startQuiz()">Start Random Quiz</button>
+        <button class="btn-secondary" onclick="showScreen('reference-screen')">Quick Reference Guide</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="quiz-screen" class="screen">
+    <div class="progress-container">
+      <div class="progress-text">
+        <span id="progress-text">Question 1 of 100</span>
+        <span id="score-text" style="color: var(--primary-color);">Score: 0</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+    </div>
+    
+    <div class="question-card">
+      <div class="question-category" id="question-category">Category</div>
+      <div class="question-text" id="question-text">Question text goes here?</div>
+    </div>
+
+    <div class="options" id="options-container">
+      </div>
+
+    <div class="explanation-card" id="explanation-card">
+      <strong id="explanation-status" style="display: block; margin-bottom: 4px;"></strong>
+      <span id="explanation-text"></span>
+    </div>
+
+    <div class="bottom-action">
+      <button class="btn-primary" id="next-btn" style="display: none;" onclick="nextQuestion()">Next Question</button>
+      <button class="btn-secondary" id="quit-btn" style="margin-top: 20px; background: transparent; border: 2px solid #e5e5ea;" onclick="quitConfirm()">Quit Quiz</button>
+    </div>
+  </div>
+
+  <div id="end-screen" class="screen">
+    <div class="center-container">
+      <div class="header">
+        <h1 style="font-size: 40px;">Quiz Complete!</h1>
+      </div>
+      <div class="score-display" id="score-display">0 / 0</div>
+      <div class="score-message" id="score-message">Great job!</div>
+      <div style="margin-top: 40px;">
+        <button class="btn-primary" onclick="startQuiz()">Restart Quiz</button>
+        <button class="btn-secondary" onclick="showScreen('reference-screen')">Review Key Patterns</button>
+        <button class="btn-secondary" style="background: transparent;" onclick="showScreen('start-screen')">Home</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="reference-screen" class="screen">
+    <div class="header" style="margin-bottom: 12px;">
+      <h1>Key Patterns</h1>
+    </div>
+    <div class="ref-content">
+      <p><strong>Safety first:</strong> Secure the scene before touching a victim. Turn off engines, place warning triangles (45m), unplug appliances, throw flotation devices -- don't jump in water.</p>
+      <p><strong>Silent victims = highest priority.</strong> Screaming = breathing. Silence = possible unconsciousness.</p>
+      <p><strong>Recovery position:</strong> Default for anyone unconscious but breathing, post-seizure, or post-poisoning.</p>
+      <p><strong>Never give drinks</strong> to heart attack, shock, or seizure victims. Exception: sweet food/drink for diabetic hypoglycaemia.</p>
+      <p><strong>Never induce vomiting</strong> after poisoning. Make them spit, save the bottles.</p>
+      
+      <h3>CPR numbers:</h3>
+      <ul>
+        <li><strong>Adults:</strong> 30 compressions then 2 breaths (start with compressions)</li>
+        <li><strong>Children &amp; infants:</strong> <strong>5 initial rescue breaths first</strong>, then 30:2 cycles</li>
+        <li><strong>Infants:</strong> tap bottom of foot to check consciousness; use <strong>two fingers</strong> for compressions</li>
+      </ul>
+      
+      <h3>Leave embedded objects alone:</h3>
+      <ul>
+        <li><strong>Wood in leg:</strong> press around it</li>
+        <li><strong>Object in eye:</strong> cover with gauze, go to hospital</li>
+        <li><strong>Bee/wasp sting:</strong> scrape off with a sharp edge (never tweezers)</li>
+      </ul>
+      
+      <p><strong>Burns:</strong> 10 mins cold water + cling film/foil. Remove jewellery immediately.</p>
+      <p><strong>Choking sequence:</strong> Cough &rarr; 5 back pats &rarr; 5 abdominal thrusts &rarr; repeat + call ambulance</p>
+      
+      <h3>Head positioning:</h3>
+      <ul>
+        <li><strong>Shock/bleeding:</strong> feet higher than head</li>
+        <li><strong>Nosebleed:</strong> head forward, pinch soft part for 10 min</li>
+        <li><strong>Drowning:</strong> head lower than body</li>
+        <li><strong>Asthma/anaphylaxis:</strong> sitting up (helps breathing)</li>
+      </ul>
+    </div>
+    <div class="bottom-action">
+      <button class="btn-primary" onclick="showScreen('start-screen')">Back to Home Menu</button>
+    </div>
+  </div>
+
+  <script>
+    // The complete parsed dataset (100 Questions)
+    const allQuestions = [{"category": "Bleeding", "question": "Man injured his leg \u2014 sharp wood sticking out, losing blood. First thing to do?", "options": ["Remove the piece of wood", "Stop bleeding", "Take him to hospital immediately"], "correctIndex": 1, "explanation": "Stop or limit blood loss first. Never remove an impaled object."}, {"category": "Bleeding", "question": "How to limit the bleeding?", "options": ["Apply a tourniquet above the wound", "Apply pressure at a point on the foot", "Press firmly around the piece of wood"], "correctIndex": 2, "explanation": "Put on disposable gloves if available. Press around the object, not on it."}, {"category": "Bleeding", "question": "Bleeding stopped, ambulance called. What may complicate his condition?", "options": ["Shock", "Chest pain", "Panic attack"], "correctIndex": 0, "explanation": "Shock = life-threatening lack of blood flow. Signs: pale/grey skin, sweating, rapid heart rate, fainting."}, {"category": "Bleeding", "question": "How to help the man in shock?", "options": ["Give him a hot drink", "Recovery position with water", "Lie him down with feet higher than head"], "correctIndex": 2, "explanation": "Reduces bleeding to the leg, directs blood flow to the brain."}, {"category": "Child Bone Fracture", "question": "Girl fell off a swing. What is most likely broken?", "options": ["Leg", "Arm or collarbone", "Ribs"], "correctIndex": 1, "explanation": "Children instinctively put hands out when falling."}, {"category": "Child Bone Fracture", "question": "Assuming her arm is broken. First thing to do?", "options": ["Hold her arm still (immobilize) until hospitalized", "Put ice on her hand", "Give paracetamol syrup"], "correctIndex": 0, "explanation": "Ice is OK but immobilization is more important. Hold the arm steady to prevent further damage."}, {"category": "Child Bone Fracture", "question": "No first-aid kit. How to immobilize the arm?", "options": ["Ask the child not to move", "Buy a bandage from the pharmacy", "Make an improvised sling from a belt, scarf, or similar"], "correctIndex": 2, "explanation": "A sling is the best field method to support and immobilize."}, {"category": "Sprain and Dislocation", "question": "How do you identify a sprained or dislocated ankle?", "options": ["Pain and increased temperature in the area", "Numbness in the limbs", "Stiffness"], "correctIndex": 0, "explanation": "Also look for swelling and redness."}, {"category": "Sprain and Dislocation", "question": "First thing to do for a sprained ankle?", "options": ["Immediate transport to hospital", "Immobilize the ankle and apply ice", "Hot bath"], "correctIndex": 1, "explanation": "Rest it. Ice restricts blood flow and limits swelling."}, {"category": "Sprain and Dislocation", "question": "What next?", "options": ["Hot water tub", "Mobilize the ankle", "Bind tightly with a bandage and elevate"], "correctIndex": 2, "explanation": "Pad under the bandage, then raise the leg to restrict blood flow to the injury."}, {"category": "Sprain and Dislocation", "question": "When should the injured be taken to hospital?", "options": ["If there is swelling around the joints", "If there is visible bruising", "If the injured cannot move his leg"], "correctIndex": 2, "explanation": ""}, {"category": "Burns (Adults)", "question": "Woman burned by boiling liquid. First thing to do?", "options": ["Put the burn under cold water", "Minimize shock", "Roll up sleeve for air access"], "correctIndex": 0, "explanation": "Cold running water stops the burn from going deeper."}, {"category": "Burns (Adults)", "question": "How long under cold running water?", "options": ["30 minutes", "10 minutes", "5 minutes"], "correctIndex": 1, "explanation": "10 minutes is the recommended minimum."}, {"category": "Burns (Adults)", "question": "Burn is cooled. What next?", "options": ["Remove all nearby jewellery \u2014 watches, bracelets", "Recovery position", "Apply ointment"], "correctIndex": 0, "explanation": "Swelling will trap jewellery. You can remove them while still rinsing."}, {"category": "Burns (Adults)", "question": "Which bandage to protect the burn?", "options": ["Clean towel", "Packing (domestic) foil / cling film", "Plasters"], "correctIndex": 1, "explanation": "Plasters stick to the wound and cause pain on removal. Foil wraps loosely and leaves room for swelling."}, {"category": "Burns (Children)", "question": "Girl burned her hand with hot water. How to treat it?", "options": ["Put the affected area under cold running water", "Look to see how it is affected", "Cool it with frozen peas"], "correctIndex": 0, "explanation": "Cools the area and reduces pain."}, {"category": "Burns (Children)", "question": "How long to keep rinsing?", "options": ["Until it feels cooled", "About a minute", "At least 10 minutes"], "correctIndex": 2, "explanation": ""}, {"category": "Burns (Children)", "question": "What should you cover the burn with?", "options": ["Clean towel", "Packing (domestic) foil", "Antibacterial cream"], "correctIndex": 1, "explanation": "Protects from contamination. Wrap loosely to allow for swelling."}, {"category": "Head Injuries", "question": "Child fell while climbing, soft area/indentation on head. What to do?", "options": ["Call the ambulance", "Offer a cold drink", "Get him to move to stay conscious"], "correctIndex": 0, "explanation": "Indentation = possible skull fracture. Hospital urgently."}, {"category": "Head Injuries", "question": "Typical symptoms of a concussion?", "options": ["Transient loss of consciousness", "Increased body temperature", "Extremely strong thirst"], "correctIndex": 0, "explanation": ""}, {"category": "Head Injuries", "question": "Symptoms of increased cerebral pressure (more serious)?", "options": ["Body temperature increased", "Tachypnea (rapid breathing)", "Weak pulse"], "correctIndex": 0, "explanation": "Cerebral pressure causes a rapid pulse (not weak) and disrupts temperature regulation."}, {"category": "Road Traffic Accident", "question": "Head-on collision. You arrive first. What to do?", "options": ["Turn on your emergency lights to warn others", "Stand in the middle of the road", "Park safely, turn on emergency lights, and call the ambulance"], "correctIndex": 2, "explanation": "Own safety first. Park so your car isn't a hazard."}, {"category": "Road Traffic Accident", "question": "Emergency services called. Next action for safety?", "options": ["Place a reflective warning triangle", "Honk your horn", "Stand in the road waving"], "correctIndex": 0, "explanation": "Place at least 45m away, in both directions if possible."}, {"category": "Road Traffic Accident", "question": "Other road users warned. What next?", "options": ["Check for unconscious people", "Check for severe blood loss", "Check for further hazards in the area"], "correctIndex": 2, "explanation": "Spilled fuel, broken glass, smoke, sharp objects, unstable vehicles. Secure the scene before approaching victims."}, {"category": "Road Traffic Accident", "question": "What else to secure the area?", "options": ["Move the cars out of the way", "Turn off the engines and pull up the handbrakes", "Take out the injured people"], "correctIndex": 1, "explanation": "Never move vehicles or victims unless there's an immediate secondary danger."}, {"category": "Road Traffic Accident", "question": "How to determine which victim to help first?", "options": ["Those with severe blood loss", "Those screaming in pain", "Those who lie silently"], "correctIndex": 2, "explanation": "Silence may mean unconsciousness. Screaming victims are breathing."}, {"category": "Resuscitation (Adults)", "question": "How to check if someone is unconscious?", "options": ["Tweak their ear and slap their face", "Gently shake their shoulders and talk to them", "Look at their eyes and lips for signs of motion"], "correctIndex": 1, "explanation": "Ask questions: \"What is your name? Can you open your eyes?\""}, {"category": "Resuscitation (Adults)", "question": "No response. How to open the respiratory channels?", "options": ["Place one hand on the forehead, gently tilt head back, lift chin with other hand", "Hand under neck, other on forehead, turn head", "Swirl head side to side"], "correctIndex": 0, "explanation": "Head-tilt/chin-lift is the most effective method."}, {"category": "Resuscitation (Adults)", "question": "How to check if they breathe normally?", "options": ["Look if chest moves evenly; bow your head near their mouth to hear/feel breathing", "Ear on the chest", "Mirror under the nose"], "correctIndex": 0, "explanation": "Look, listen, and feel for up to 10 seconds."}, {"category": "Resuscitation (Adults)", "question": "No normal breathing. Where to start chest compressions?", "options": ["Stomach", "Middle of the chest", "Upper part of the chest"], "correctIndex": 1, "explanation": "30 compressions using the base of your hands. Use your body weight."}, {"category": "Resuscitation (Adults)", "question": "How to give artificial respiration (mouth to mouth)?", "options": ["Lips on mouth, exhale gently", "Lips on mouth and nose, exhale gently", "Lips on mouth, plug nose with your fingers, exhale strongly"], "correctIndex": 2, "explanation": "Each exhalation lasts about 1 second. Give 2 breaths after every 30 compressions."}, {"category": "Resuscitation (Adults)", "question": "When to stop CPR?", "options": ["After 10 minutes with improved face colour", "When you decide they are dead", "When the first aid team arrives or the person starts breathing on their own"], "correctIndex": 2, "explanation": "Also stop if you are too exhausted to continue."}, {"category": "Resuscitation (Infants)", "question": "How to check if an infant is unconscious?", "options": ["Tweak ear and slap cheek", "Pat the infant on the bottom of the foot", "Look at eyes and lips for motion"], "correctIndex": 1, "explanation": "Never shake an infant."}, {"category": "Resuscitation (Infants)", "question": "No response. How to open their respiratory tracts?", "options": ["Place one hand on forehead, gently tilt head back, lift chin with other hand", "Hand under neck, other on forehead, turn head", "Swirl head side to side"], "correctIndex": 0, "explanation": "Remove any visible objects from mouth and nose."}, {"category": "Resuscitation (Infants)", "question": "How to check if they breathe normally?", "options": ["Look if chest moves evenly; bow your head near their mouth to hear/feel breathing", "Ear on the chest", "Mirror under the nose"], "correctIndex": 0, "explanation": "Look, listen, and feel for up to 10 seconds."}, {"category": "Resuscitation (Infants)", "question": "Not breathing. How to stimulate breathing?", "options": ["Lips on mouth, exhale gently", "Lips on mouth and nose, exhale gently", "Lips on mouth, plug nose with your fingers, exhale strongly"], "correctIndex": 2, "explanation": "Give **5 initial rescue breaths**. Each exhalation lasts about 1 second."}, {"category": "Resuscitation (Infants)", "question": "After 5 rescue breaths, how to do chest compressions?", "options": ["Two fingers on the stomach", "Two fingers in the middle of the chest, press down one-third of depth", "One hand in the middle of the chest"], "correctIndex": 1, "explanation": "30 compressions at slightly faster than 1/second, then 2 breaths. Continue the 30:2 cycle."}, {"category": "Resuscitation (Infants)", "question": "When to stop?", "options": ["After 10 minutes with improved skin colour", "When you decide the infant is dead", "Until the infant begins to recover or emergency help arrives"], "correctIndex": 2, "explanation": ""}, {"category": "Resuscitation (Children)", "question": "How to check if a child is unconscious?", "options": ["Gently shake shoulders and talk to them", "Tweak ear and slap cheek", "Look at eyes and lips for motion"], "correctIndex": 0, "explanation": "Ask: \"What's your name? Open your eyes.\""}, {"category": "Resuscitation (Children)", "question": "No response. How to open respiratory tracts?", "options": ["Hand under neck, other on forehead, turn head", "Swirl head side to side", "Place one hand on forehead, gently tilt head back, lift chin with other hand"], "correctIndex": 2, "explanation": ""}, {"category": "Resuscitation (Children)", "question": "How to check if they breathe normally?", "options": ["Ear on the chest", "Look if chest moves; bow your head near their mouth to hear/feel breathing", "Mirror under the nose"], "correctIndex": 1, "explanation": "10 seconds of looking, listening, and feeling."}, {"category": "Resuscitation (Children)", "question": "Not breathing. How to give rescue breaths?", "options": ["Seal mouth over child's mouth, blow gently", "Seal mouth over child's mouth and nose, blow gently", "Pinch their nose, seal your mouth over their mouth, blow steadily and firmly. Give 5 initial rescue breaths."], "correctIndex": 2, "explanation": "Each exhalation strong, lasting about 1 second."}, {"category": "Resuscitation (Children)", "question": "After 5 rescue breaths, where to do chest compressions?", "options": ["Stomach area", "Upper part of the chest", "Middle of the chest"], "correctIndex": 2, "explanation": "Heel of hand, press down one-third of depth. 30 compressions then 2 breaths. Continue the 30:2 cycle."}, {"category": "Resuscitation (Children)", "question": "When to stop?", "options": ["After 10 minutes", "Until the child begins to recover or emergency help arrives", "When you decide the child is dead"], "correctIndex": 1, "explanation": ""}, {"category": "Nosebleed", "question": "Boy's nose starts bleeding at a picnic. What should he do?", "options": ["Tilt head back, pressure at base of nose", "Put ice on back of neck", "Tilt head forward, pressure on the soft part of nose"], "correctIndex": 2, "explanation": "Head back = blood trickles down the throat, risking choking and vomiting."}, {"category": "Nosebleed", "question": "How long should he press his nose?", "options": ["10 minutes", "5 minutes", "2 minutes"], "correctIndex": 0, "explanation": "Keep him calm, discourage swallowing blood, speaking, or coughing. If still bleeding, pause briefly, then repeat for another 10 minutes. After 30 minutes total, go to hospital."}, {"category": "Heart Attack", "question": "Golfer having a heart attack. What to do?", "options": ["Call the ambulance immediately", "Put him on his back", "Unbutton his collar"], "correctIndex": 0, "explanation": "Ambulance first, everything else second."}, {"category": "Heart Attack", "question": "While waiting for the ambulance?", "options": ["Give brandy", "Do not let him drink anything", "Give water"], "correctIndex": 1, "explanation": "Liquids pose a choking/suffocation risk."}, {"category": "Heart Attack", "question": "He is in semi-sitting position, head and shoulders supported, legs bent. What else?", "options": ["Recovery position", "Give him aspirin", "Wait for the ambulance"], "correctIndex": 1, "explanation": "Aspirin thins the blood to help break up the clot. Make sure it is aspirin, not paracetamol."}, {"category": "Eye Injuries", "question": "Man has a piece of fireworks in his eye. First thing to do?", "options": ["Call the ambulance", "Look in the eye with a flashlight", "Bring him indoors and sit him down"], "correctIndex": 2, "explanation": ""}, {"category": "Eye Injuries", "question": "He is in pain. What should you do?", "options": ["Make him move his eye in a circle", "Make him open his eye wide so you can look at it", "Make him keep his eye closed"], "correctIndex": 1, "explanation": "You need to see what's irritating the eye. Don't make him move the eye around \u2014 that causes further injury."}, {"category": "Eye Injuries", "question": "You see something in the eye. What to do?", "options": ["Remove it with tweezers", "Wash the eye with liquid", "Cover his eye with sterile gauze and take him to hospital"], "correctIndex": 2, "explanation": "Don't attempt removal \u2014 movement of the particle can cause further injury. No ambulance needed, just transport to hospital."}, {"category": "Poisoning (Infants)", "question": "Infant found near empty bottles of cleaning products. What to do?", "options": ["Try to identify the contents of the bottles", "If the infant can talk, try to find out what happened", "Encourage them to get up"], "correctIndex": 1, "explanation": "Knowing what happened matters most. Bottle contents are important too, but talking to the child is priority."}, {"category": "Poisoning (Infants)", "question": "Infant is conscious. What to do?", "options": ["Try to remove liquid from their mouth", "Make them spit out any remaining liquid", "Make them throw up"], "correctIndex": 1, "explanation": "Keep whatever they spit out \u2014 it can be analysed by the medical team. NEVER induce vomiting."}, {"category": "Poisoning (Infants)", "question": "What else?", "options": ["Put them in the recovery position", "Make them move to stay awake"], "correctIndex": 0, "explanation": "Recovery position prevents choking if they begin vomiting. Call the ambulance immediately."}, {"category": "Poisoning (Infants)", "question": "One more important thing?", "options": ["Give them a glass of milk", "Take all pills, liquids, and bottles with you to the hospital for analysis"], "correctIndex": 1, "explanation": ""}, {"category": "Poisoning (Children)", "question": "Girl swallowed her grandmother's pills. First thing to do?", "options": ["Make her throw up", "Give her water", "Look in her mouth to check for remaining pills"], "correctIndex": 2, "explanation": ""}, {"category": "Poisoning (Children)", "question": "The pills make her sleepy. What to do?", "options": ["Make her move around", "Put her in the recovery position", "Don't move her"], "correctIndex": 1, "explanation": "Prevents choking if she vomits."}, {"category": "Insect Bites and Stings", "question": "Wasp stung your friend's hand. How to remove the sting?", "options": ["Scrape it off with a sharp-edged object (credit card, fingernail, back of knife)", "Use tweezers", "Use a needle"], "correctIndex": 0, "explanation": "Tweezers squeeze the venom sac, injecting more poison."}, {"category": "Insect Bites and Stings", "question": "Sting removed. How to position her arm?", "options": ["Lower than heart level", "Higher than heart level", "Tight bandage around the area"], "correctIndex": 1, "explanation": "Elevation reduces swelling and pain. Restricting movement slows the spread of venom."}, {"category": "Insect Bites and Stings", "question": "How to treat the affected area?", "options": ["Warm compress", "Antiseptic cream", "Cold compress"], "correctIndex": 2, "explanation": "Reduces swelling and relieves pain."}, {"category": "Drowning", "question": "Someone is drowning. What to do?", "options": ["Jump in to save them", "Throw them something to hold onto or stay afloat", "Wait for ambulance"], "correctIndex": 1, "explanation": "Never jump in \u2014 a panicking victim can drag you under."}, {"category": "Drowning", "question": "Victim removed from water. How to position their head?", "options": ["Head lower than the level of the body", "Head at the same level as the body", "Remove water from their stomach quickly"], "correctIndex": 0, "explanation": "Don't force water out of the stomach. Head lower than body reduces risk of swallowing water."}, {"category": "Drowning", "question": "Lying sideways, head lower, breathing confirmed. What to do?", "options": ["Remove wet clothes", "Give a hot drink", "Wrap them in a blanket"], "correctIndex": 2, "explanation": "Risk of hypothermia. Warm blankets or clothing."}, {"category": "Drowning", "question": "The victim has recovered. What now?", "options": ["Let them go home", "Take them to hospital", "Tell them to see a doctor"], "correctIndex": 1, "explanation": "Swallowed water in the lungs can cause delayed complications."}, {"category": "Diabetic Attack", "question": "Boy with diabetes playing football, blood sugar drops. Symptoms?", "options": ["Confusion and strange behaviour", "Vomiting", "Weak pulse"], "correctIndex": 0, "explanation": "Other symptoms: fatigue, hunger, cold skin, sweating, accelerated pulse."}, {"category": "Diabetic Attack", "question": "You've identified a hypoglycaemic episode. What to do?", "options": ["Lie him down, call ambulance", "Sit him down and give him something sweet to eat or drink", "Give him water"], "correctIndex": 1, "explanation": "Sweet food/drink normalizes blood glucose. Ambulance not needed at this stage."}, {"category": "Diabetic Attack", "question": "He's responsive and answering questions. What to do?", "options": ["Give him more sweet food or drink", "Take him to hospital", "Let him go back to the football game"], "correctIndex": 0, "explanation": "Keep giving sweet food/drink, let him rest until fully stable. Advise a doctor visit even if he seems recovered."}, {"category": "Asthma Attack", "question": "Boy playing football says he can't breathe normally. How to identify an asthma attack?", "options": ["Acute difficulty breathing and bruising/blue tint on the skin of his face", "Side stitch", "Puffiness around the eyes"], "correctIndex": 0, "explanation": ""}, {"category": "Asthma Attack", "question": "A teacher tries to help him. What should he do?", "options": ["Get him to lie down", "Give him water", "Give him the inhaler"], "correctIndex": 2, "explanation": "Do NOT encourage him to lie down. The inhaler will facilitate and regularize his breathing."}, {"category": "Asthma Attack", "question": "What should you do?", "options": ["If this is the first asthma attack, call the doctor", "Recovery position", "Lie down with legs elevated"], "correctIndex": 0, "explanation": "Also call if the inhaler didn't have the expected effect."}, {"category": "Convulsions in Infants", "question": "Infant on the floor, unresponsive. How to tell if they have convulsions?", "options": ["Pale and cold skin", "Hot, flushed and sweaty skin", "Decreased body temperature"], "correctIndex": 1, "explanation": "Sign of fever. Other symptoms: muscle twitching, slow breathing, loss of consciousness."}, {"category": "Convulsions in Infants", "question": "During the convulsion, what to do?", "options": ["Hold them tight", "Put a spoon in their mouth", "Put pillows around the infant"], "correctIndex": 2, "explanation": "Don't immobilize \u2014 it can cause additional injuries. Pillows prevent them from hurting themselves."}, {"category": "Convulsions in Infants", "question": "Seizures have passed. What to do?", "options": ["Moisten the infant's skin with lukewarm water", "Wrap in a blanket", "Put in a tub of ice water"], "correctIndex": 0, "explanation": "Helps decrease body temperature. Start from the forehead and work down."}, {"category": "Anaphylactic Shock (Adults)", "question": "Elderly woman drinking tea feels bad \u2014 face and neck swollen, breathing difficult, red blotchy skin. Most likely cause?", "options": ["Dishwashing liquid", "Cake she ate contains nuts"], "correctIndex": 1, "explanation": "Even a small piece of nut can trigger anaphylaxis in allergic people."}, {"category": "Anaphylactic Shock (Adults)", "question": "What other cause could there be?", "options": ["Sandwich with shrimps", "Fur pet"], "correctIndex": 0, "explanation": "Shrimp and other seafood are common anaphylaxis triggers."}, {"category": "Anaphylactic Shock (Adults)", "question": "How to help her?", "options": ["Put her in a position that facilitates breathing", "Lie her down with legs elevated"], "correctIndex": 0, "explanation": "Sitting/standing upright helps. Lying down can make the throat close faster."}, {"category": "Anaphylactic Shock (Children)", "question": "What is anaphylactic shock?", "options": ["Something associated with nuts", "Acute allergic reaction", "Type of asthma"], "correctIndex": 1, "explanation": "Can be caused by nuts, insect stings, foods, and medications. Rapid onset, potentially fatal."}, {"category": "Anaphylactic Shock (Children)", "question": "What symptoms confirm anaphylactic shock?", "options": ["Swelling of the face and neck", "Pale skin"], "correctIndex": 0, "explanation": ""}, {"category": "Anaphylactic Shock (Children)", "question": "What other symptoms?", "options": ["Nose bleeding", "Difficulty breathing"], "correctIndex": 1, "explanation": ""}, {"category": "Anaphylactic Shock (Children)", "question": "Main consequences of anaphylactic shock?", "options": ["Difficulty breathing and low blood pressure", "Headache and disorientation", "Vomiting and diarrhea"], "correctIndex": 0, "explanation": "Throat swelling restricts breathing; low blood pressure can cause loss of consciousness."}, {"category": "Anaphylactic Shock (Children)", "question": "How to help the child?", "options": ["Call ambulance, calm the child, help them into a comfortable breathing position", "Cool with wet towels, recovery position, call ambulance", "Call ambulance, give hot sweet liquid"], "correctIndex": 0, "explanation": ""}, {"category": "Electric Shock", "question": "Woman found on the floor holding a hairdryer, muscles convulsing. First thing to do?", "options": ["Give first aid to restore breathing", "Check if she is conscious", "Unplug the appliance from the wall socket"], "correctIndex": 2, "explanation": "Your own safety first."}, {"category": "Electric Shock", "question": "Can't unplug it. What to do?", "options": ["Kick the hairdryer away with your shoe", "Push the hairdryer away from her", "Remove the hairdryer using a non-conductive object (rolled-up newspaper, wooden stick)"], "correctIndex": 2, "explanation": "Don't touch the appliance directly \u2014 you'll get shocked."}, {"category": "Electric Shock", "question": "Appliance removed. What now?", "options": ["Check if she is breathing", "Check if she is conscious", "Check if she can stand up"], "correctIndex": 1, "explanation": "Ask her name, watch for reactions."}, {"category": "Electric Shock", "question": "She is conscious, breathing, and responsive. What next?", "options": ["Check for jerky muscles", "Check for burned areas", "Check for difficulty breathing"], "correctIndex": 1, "explanation": ""}, {"category": "Choking (Adults)", "question": "Food stuck in a woman's throat at a restaurant. What to advise?", "options": ["Lie down", "Cough loudly", "Drink something"], "correctIndex": 1, "explanation": "Coughing prevents food from going deeper and can dislodge it."}, {"category": "Choking (Adults)", "question": "She can't speak. What to do?", "options": ["Gently hit her back", "Extreme pressure on her stomach", "Pat her up to 5 times on her back (between shoulder blades)"], "correctIndex": 2, "explanation": "Lean her forward. Apply force. Stop as soon as the obstruction clears."}, {"category": "Choking (Adults)", "question": "Still choking after 5 back pats. What to do?", "options": ["Apply extreme pressure to her stomach (abdominal thrusts)", "Artificial respiration", "Recovery position"], "correctIndex": 0, "explanation": "Stand behind her, fists between navel and chest, squeeze sharply up to 5 times."}, {"category": "Choking (Adults)", "question": "Still choking after back pats and abdominal thrusts. What to do?", "options": ["Call ambulance and keep alternating 5 back pats and 5 abdominal thrusts", "Recovery position", "CPR (cardiac massage and mouth to mouth)"], "correctIndex": 0, "explanation": "If she stops breathing, immediately start CPR."}, {"category": "Choking (Children)", "question": "Child choked on candy, coughing doesn't work. What to do?", "options": ["Artificial respiration", "Turn the child upside down", "Pat up to 5 times on the back (between shoulder blades)"], "correctIndex": 2, "explanation": "Lean forward, apply firm force. Stop when food is dislodged."}, {"category": "Choking (Children)", "question": "Back pats didn't work. What now?", "options": ["Pressure on the chest", "Apply extreme pressure to the stomach (abdominal thrusts)", "Clean the throat with fingers"], "correctIndex": 1, "explanation": "Stand behind, fists between navel and chest, squeeze sharply up to 5 times."}, {"category": "Choking (Children)", "question": "Child begins to lose consciousness. What to do?", "options": ["Clean the child's respiratory tracts to ensure breathing", "5 more back pats", "Call the ambulance"], "correctIndex": 0, "explanation": ""}, {"category": "Choking (Infants)", "question": "Infant choking on food. What to do?", "options": ["Call the ambulance", "Look at their mouth", "Give them something to drink"], "correctIndex": 1, "explanation": "Check if you can see the stuck piece of food."}, {"category": "Choking (Infants)", "question": "Can't see the food in their mouth. What to do?", "options": ["Blow hard into the infant's mouth", "Get the infant to cough loudly", "Hit up to 5 times on the back"], "correctIndex": 1, "explanation": ""}, {"category": "Choking (Infants)", "question": "Coughing and back pats didn't work. What to do?", "options": ["Apply extreme pressure to the stomach (abdominal thrusts)", "Turn the infant upside down"], "correctIndex": 0, "explanation": "Stand behind, fists between navel and chest, squeeze sharply up to 5 times."}, {"category": "Epileptic Seizure", "question": "Colleague collapses \u2014 body numb, curves back, jaws clenched, noisy breathing, convulsions. First thing to do?", "options": ["Give something sweet to drink", "Try to restrict his movements", "Clear the area around him \u2014 remove objects that could hurt him"], "correctIndex": 2, "explanation": "Don't give fluids (choking risk). Don't restrain (injury risk)."}, {"category": "Epileptic Seizure", "question": "Convulsions continue. He may lose bladder/bowel control. What to do?", "options": ["Try to revive him", "Watch him", "Put a spoon in his mouth"], "correctIndex": 1, "explanation": "Don't interfere. Convulsions pass naturally."}, {"category": "Epileptic Seizure", "question": "Convulsions pass, he feels tired and falls asleep. What to do?", "options": ["Sit him up and keep him awake", "Watch him", "Put him in the recovery position"], "correctIndex": 2, "explanation": "Keeps respiratory tracts clean and open. Keep watching."}, {"category": "Epileptic Seizure", "question": "Unconscious in recovery position for 10 minutes. What to do?", "options": ["Call the ambulance", "Take him to hospital", "Keep watching"], "correctIndex": 0, "explanation": "Call ambulance if: unconscious >10 min, seizure lasted >5 min, seizures repeat, or cause unknown."}];
+
+    let currentQuestionIndex = 0;
+    let score = 0;
+    let quizQuestions = [];
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      document.getElementById(id).scrollTo(0, 0);
+    }
+
+    // Fisher-Yates shuffle algorithm
+    function shuffle(array) {
+      let current = array.length, random;
+      while (current !== 0) {
+        random = Math.floor(Math.random() * current);
+        current--;
+        [array[current], array[random]] = [array[random], array[current]];
+      }
+      return array;
+    }
+
+    // Safely format markdown bold **text** to HTML <strong>text</strong>
+    function formatBoldText(text) {
+        if (!text) return "";
+        return text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    }
+
+    function startQuiz() {
+      // Shuffle deep copy of questions for a fresh random quiz order
+      quizQuestions = shuffle([...allQuestions]);
+      currentQuestionIndex = 0;
+      score = 0;
+      document.getElementById('score-text').innerText = "Score: 0";
+      showScreen('quiz-screen');
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      const q = quizQuestions[currentQuestionIndex];
+      
+      // Update header
+      document.getElementById('progress-text').innerText = `Question ${currentQuestionIndex + 1} of ${quizQuestions.length}`;
+      document.getElementById('progress-fill').style.width = `${((currentQuestionIndex) / quizQuestions.length) * 100}%`;
+      
+      document.getElementById('question-category').innerText = q.category;
+
+      // Remove the prefix (like "Q1: ", "Q2: ") and format bold text
+      const cleanQuestionStr = q.question.replace(/^Q\d+:\s/, '');
+      document.getElementById('question-text').innerHTML = formatBoldText(cleanQuestionStr);
+      
+      const optionsContainer = document.getElementById('options-container');
+      optionsContainer.innerHTML = '';
+      
+      document.getElementById('explanation-card').classList.remove('active');
+      document.getElementById('next-btn').style.display = 'none';
+      document.getElementById('quit-btn').style.display = 'block';
+      
+      // Map and randomize option layout so it's not predictable
+      let optionsWithState = q.options.map((opt, idx) => ({ text: opt, isCorrect: idx === q.correctIndex }));
+      optionsWithState = shuffle(optionsWithState);
+      
+      optionsWithState.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.className = 'option-btn';
+        // Parse bold text in options
+        btn.innerHTML = formatBoldText(opt.text);
+        if (opt.isCorrect) btn.dataset.correct = "true";
+        btn.onclick = () => handleAnswer(btn);
+        optionsContainer.appendChild(btn);
+      });
+    }
+
+    function handleAnswer(selectedBtn) {
+      // Lock all buttons
+      const buttons = document.querySelectorAll('.option-btn');
+      buttons.forEach(b => b.disabled = true);
+      
+      const isCorrect = selectedBtn.dataset.correct === "true";
+      const explanationStatus = document.getElementById('explanation-status');
+
+      if (isCorrect) {
+        selectedBtn.classList.add('correct');
+        score++;
+        document.getElementById('score-text').innerText = `Score: ${score}`;
+        explanationStatus.innerHTML = "✅ Correct!";
+        explanationStatus.style.color = "var(--correct-border)";
+      } else {
+        selectedBtn.classList.add('wrong');
+        // Highlight the correct one
+        buttons.forEach(b => {
+          if (b.dataset.correct === "true") b.classList.add('correct');
+        });
+        explanationStatus.innerHTML = "❌ Incorrect";
+        explanationStatus.style.color = "var(--wrong-border)";
+      }
+      
+      // Setup Explanation
+      const q = quizQuestions[currentQuestionIndex];
+      let expText = q.explanation ? formatBoldText(q.explanation) : "Review standard procedures.";
+      
+      document.getElementById('explanation-text').innerHTML = expText;
+      document.getElementById('explanation-card').classList.add('active');
+      
+      // Update 'Next' button
+      const nextBtn = document.getElementById('next-btn');
+      nextBtn.innerText = currentQuestionIndex < quizQuestions.length - 1 ? 'Next Question' : 'Finish Quiz';
+      nextBtn.style.display = 'block';
+      document.getElementById('quit-btn').style.display = 'none';
+      
+      // Scroll slightly to ensure next button is fully visible
+      setTimeout(() => {
+        const qs = document.getElementById('quiz-screen');
+        qs.scrollTo({ top: qs.scrollHeight, behavior: 'smooth' });
+      }, 150);
+    }
+
+    function nextQuestion() {
+      currentQuestionIndex++;
+      if (currentQuestionIndex >= quizQuestions.length) {
+        endQuiz();
+      } else {
+        renderQuestion();
+      }
+    }
+
+    function endQuiz() {
+      document.getElementById('score-display').innerText = `${score} / ${quizQuestions.length}`;
+      
+      const pct = score / quizQuestions.length;
+      let msg = "Great job!";
+      if (pct < 0.5) msg = "Keep studying! You'll get it next time. 💪";
+      else if (pct < 0.8) msg = "Good effort! A little more practice will make you perfect. 👏";
+      else if (pct === 1) msg = "Perfect score! You're a first aid pro. 🏆";
+      else msg = "Excellent! You are very well prepared. 🌟";
+      
+      document.getElementById('score-message').innerText = msg;
+      
+      // Cap off progress bar
+      document.getElementById('progress-fill').style.width = '100%';
+      showScreen('end-screen');
+    }
+
+    function quitConfirm() {
+      if(confirm("Are you sure you want to end the quiz early? Your progress will be lost.")) {
+          showScreen('start-screen');
+      }
+    }
+  </script>
+</body>
+</html>
